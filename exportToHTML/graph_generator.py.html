@@ -1,0 +1,224 @@
+<html>
+<head>
+<title>graph_generator.py</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<style type="text/css">
+.s0 { color: #808080;}
+.s1 { color: #a9b7c6;}
+.s2 { color: #cc7832;}
+.s3 { color: #6a8759;}
+.s4 { color: #6897bb;}
+.s5 { color: #629755; font-style: italic;}
+</style>
+</head>
+<body bgcolor="#2b2b2b">
+<table CELLSPACING=0 CELLPADDING=5 COLS=1 WIDTH="100%" BGCOLOR="#606060" >
+<tr><td><center>
+<font face="Arial, Helvetica" color="#000000">
+graph_generator.py</font>
+</center></td></tr></table>
+<pre><span class="s0"># graph/generate_graphs.py</span>
+<span class="s2">import </span><span class="s1">matplotlib</span>
+<span class="s1">matplotlib.use(</span><span class="s3">&quot;Agg&quot;</span><span class="s1">)</span>
+<span class="s2">import </span><span class="s1">matplotlib.pyplot </span><span class="s2">as </span><span class="s1">plt</span>
+<span class="s2">from </span><span class="s1">matplotlib.ticker </span><span class="s2">import </span><span class="s1">FuncFormatter</span>
+<span class="s2">from </span><span class="s1">excel_report_generator.utils.logger </span><span class="s2">import </span><span class="s1">setup_logger</span>
+<span class="s2">from </span><span class="s1">excel_report_generator.core.graph.common_style </span><span class="s2">import </span><span class="s1">apply_common_style</span><span class="s2">,</span><span class="s1">clean_spines</span>
+<span class="s2">from </span><span class="s1">excel_report_generator.core.graph.plotters </span><span class="s2">import </span><span class="s1">plot_histogram</span>
+<span class="s2">from </span><span class="s1">excel_report_generator.core.heatmap.heatmap_bulider </span><span class="s2">import </span><span class="s1">build_correlation_heatmap</span>
+<span class="s2">from </span><span class="s1">excel_report_generator.core.analysis.analysis_result </span><span class="s2">import </span><span class="s1">AnalysisResult</span>
+<span class="s1">logger=setup_logger(__name__)</span>
+
+<span class="s0">#축 공통 설정</span>
+<span class="s2">def </span><span class="s1">format_axis_value(value: float) -&gt; str:</span>
+    <span class="s1">abs_v = abs(value)</span>
+
+    <span class="s2">if </span><span class="s1">abs_v &gt;= </span><span class="s4">1_000_000</span><span class="s1">:</span>
+        <span class="s2">return </span><span class="s3">f&quot;</span><span class="s2">{</span><span class="s1">value/</span><span class="s4">1_000_000</span><span class="s2">:</span><span class="s3">.1f</span><span class="s2">}</span><span class="s3">M&quot;</span>
+    <span class="s2">if </span><span class="s1">abs_v &gt;= </span><span class="s4">1_000</span><span class="s1">:</span>
+        <span class="s2">return </span><span class="s3">f&quot;</span><span class="s2">{</span><span class="s1">value/</span><span class="s4">1_000</span><span class="s2">:</span><span class="s3">.1f</span><span class="s2">}</span><span class="s3">k&quot;</span>
+    <span class="s2">return </span><span class="s3">f&quot;</span><span class="s2">{</span><span class="s1">value</span><span class="s2">:</span><span class="s3">.0f</span><span class="s2">}</span><span class="s3">&quot;</span>
+
+
+<span class="s2">def </span><span class="s1">apply_yaxis_formatter():</span>
+    <span class="s1">ax = plt.gca()</span>
+    <span class="s1">ax.yaxis.set_major_formatter(</span>
+        <span class="s1">FuncFormatter(</span><span class="s2">lambda </span><span class="s1">x</span><span class="s2">, </span><span class="s1">_: format_axis_value(x))</span>
+    <span class="s1">)</span>
+
+<span class="s0">#강조 포인트 확인용 함ㄴ</span>
+<span class="s2">def </span><span class="s1">find_highlight_point(series):</span>
+    <span class="s5">&quot;&quot;&quot; 
+    기본 전략: 마지막 값 강조 
+    나중에 max, min, spike로 교체 가능 
+    &quot;&quot;&quot;</span>
+    <span class="s2">if </span><span class="s1">series.empty:</span>
+        <span class="s2">return None</span>
+
+    <span class="s2">return </span><span class="s1">{</span>
+        <span class="s3">&quot;x_idx&quot;</span><span class="s1">: series.index[-</span><span class="s4">1</span><span class="s1">]</span><span class="s2">,</span>
+        <span class="s3">&quot;y&quot;</span><span class="s1">: series.iloc[-</span><span class="s4">1</span><span class="s1">]</span><span class="s2">,</span>
+        <span class="s3">&quot;label&quot;</span><span class="s1">: </span><span class="s3">f&quot;</span><span class="s2">{</span><span class="s1">series.iloc[-</span><span class="s4">1</span><span class="s1">]</span><span class="s2">:</span><span class="s3">,.0f</span><span class="s2">}</span><span class="s3">&quot;</span>
+    <span class="s1">}</span>
+
+
+
+<span class="s0">#선 그래프</span>
+<span class="s2">def </span><span class="s1">plot_line(</span>
+    <span class="s1">x</span><span class="s2">,</span>
+    <span class="s1">y</span><span class="s2">,</span>
+    <span class="s1">path: str</span><span class="s2">,</span>
+    <span class="s1">title: str</span><span class="s2">,</span>
+    <span class="s1">xlabel: str = </span><span class="s3">&quot;&quot;</span><span class="s2">,</span>
+    <span class="s1">ylabel: str = </span><span class="s3">&quot;&quot;</span><span class="s2">,</span>
+    <span class="s1">highlight: dict | </span><span class="s2">None </span><span class="s1">= </span><span class="s2">None,</span>
+<span class="s1">):</span>
+    <span class="s1">apply_common_style()</span>
+
+    <span class="s1">fig</span><span class="s2">, </span><span class="s1">ax = plt.subplots(figsize=(</span><span class="s4">7</span><span class="s2">, </span><span class="s4">4</span><span class="s1">))</span>
+
+    <span class="s1">ax.plot(x</span><span class="s2">, </span><span class="s1">y</span><span class="s2">, </span><span class="s1">linewidth=</span><span class="s4">2.2</span><span class="s2">, </span><span class="s1">color=</span><span class="s3">&quot;#4C72B0&quot;</span><span class="s1">)</span>
+    <span class="s1">ax.set_title(title)</span>
+    <span class="s1">ax.set_xlabel(xlabel)</span>
+    <span class="s1">ax.set_ylabel(ylabel)</span>
+    <span class="s1">ax.grid(axis=</span><span class="s3">&quot;y&quot;</span><span class="s1">)</span>
+
+    <span class="s1">apply_yaxis_formatter()</span>
+
+    <span class="s2">if </span><span class="s1">highlight:</span>
+        <span class="s1">ax.scatter(</span>
+            <span class="s1">highlight[</span><span class="s3">&quot;x_idx&quot;</span><span class="s1">]</span><span class="s2">,</span>
+            <span class="s1">highlight[</span><span class="s3">&quot;y&quot;</span><span class="s1">]</span><span class="s2">,</span>
+            <span class="s1">color=</span><span class="s3">&quot;#DD8452&quot;</span><span class="s2">,</span>
+            <span class="s1">zorder=</span><span class="s4">3</span>
+        <span class="s1">)</span>
+        <span class="s1">ax.annotate(</span>
+            <span class="s1">highlight[</span><span class="s3">&quot;label&quot;</span><span class="s1">]</span><span class="s2">,</span>
+            <span class="s1">(highlight[</span><span class="s3">&quot;x_idx&quot;</span><span class="s1">]</span><span class="s2">, </span><span class="s1">highlight[</span><span class="s3">&quot;y&quot;</span><span class="s1">])</span><span class="s2">,</span>
+            <span class="s1">textcoords=</span><span class="s3">&quot;offset points&quot;</span><span class="s2">,</span>
+            <span class="s1">xytext=(</span><span class="s4">6</span><span class="s2">, </span><span class="s4">6</span><span class="s1">)</span><span class="s2">,</span>
+            <span class="s1">fontsize=</span><span class="s4">10</span><span class="s2">,</span>
+            <span class="s1">color=</span><span class="s3">&quot;#333333&quot;</span>
+        <span class="s1">)</span>
+
+    <span class="s1">fig.tight_layout()</span>
+    <span class="s1">fig.savefig(path</span><span class="s2">, </span><span class="s1">dpi=</span><span class="s4">150</span><span class="s1">)</span>
+    <span class="s1">plt.close(fig)</span>
+
+<span class="s0">#막대 그래프</span>
+<span class="s2">def </span><span class="s1">plot_bar(</span>
+    <span class="s1">labels</span><span class="s2">,</span>
+    <span class="s1">values</span><span class="s2">,</span>
+    <span class="s1">path: str</span><span class="s2">,</span>
+    <span class="s1">title: str</span><span class="s2">,</span>
+    <span class="s1">xlabel: str = </span><span class="s3">&quot;&quot;</span><span class="s2">,</span>
+    <span class="s1">ylabel: str = </span><span class="s3">&quot;&quot;</span><span class="s2">,</span>
+    <span class="s1">top_n: int = </span><span class="s4">7</span><span class="s2">,</span>
+<span class="s1">):</span>
+    <span class="s1">apply_common_style()</span>
+
+    <span class="s0"># 정렬 &amp; 컷</span>
+    <span class="s1">data = (</span>
+        <span class="s1">values.sort_values(ascending=</span><span class="s2">False</span><span class="s1">)</span>
+        <span class="s1">.head(top_n)</span>
+    <span class="s1">)</span>
+
+    <span class="s1">plt.figure(figsize=(</span><span class="s4">7</span><span class="s2">, </span><span class="s4">4</span><span class="s1">))</span>
+    <span class="s1">bars = plt.bar(</span>
+        <span class="s1">data.index</span><span class="s2">,</span>
+        <span class="s1">data.values</span><span class="s2">,</span>
+        <span class="s1">color=</span><span class="s3">&quot;#4C72B0&quot;</span>
+    <span class="s1">)</span>
+
+    <span class="s1">plt.title(title)</span>
+    <span class="s1">plt.xlabel(xlabel)</span>
+    <span class="s1">plt.ylabel(ylabel)</span>
+    <span class="s1">plt.grid(axis=</span><span class="s3">&quot;y&quot;</span><span class="s1">)</span>
+    <span class="s1">ax = plt.gca()</span>
+    <span class="s1">clean_spines(ax)</span>
+
+    <span class="s0"># 값 표시</span>
+    <span class="s2">for </span><span class="s1">bar </span><span class="s2">in </span><span class="s1">bars:</span>
+        <span class="s1">h = bar.get_height()</span>
+        <span class="s1">plt.text(</span>
+            <span class="s1">bar.get_x() + bar.get_width() / </span><span class="s4">2</span><span class="s2">,</span>
+            <span class="s1">h</span><span class="s2">,</span>
+            <span class="s3">f&quot;</span><span class="s2">{</span><span class="s1">h</span><span class="s2">:</span><span class="s3">,.0f</span><span class="s2">}</span><span class="s3">&quot;</span><span class="s2">,</span>
+            <span class="s1">ha=</span><span class="s3">&quot;center&quot;</span><span class="s2">,</span>
+            <span class="s1">va=</span><span class="s3">&quot;bottom&quot;</span><span class="s2">,</span>
+            <span class="s1">fontsize=</span><span class="s4">10</span>
+        <span class="s1">)</span>
+
+    <span class="s1">plt.tight_layout()</span>
+    <span class="s1">plt.savefig(path</span><span class="s2">, </span><span class="s1">dpi=</span><span class="s4">150</span><span class="s1">)</span>
+    <span class="s1">plt.close()</span>
+
+<span class="s2">def </span><span class="s1">sort_insights_for_report(insights: list[dict]) -&gt; list[dict]:</span>
+    <span class="s1">correlation = []</span>
+    <span class="s1">distribution = []</span>
+
+    <span class="s2">for </span><span class="s1">ins </span><span class="s2">in </span><span class="s1">insights:</span>
+        <span class="s2">if </span><span class="s1">ins.get(</span><span class="s3">&quot;type&quot;</span><span class="s1">) == </span><span class="s3">&quot;correlation&quot;</span><span class="s1">:</span>
+            <span class="s1">correlation.append(ins)</span>
+        <span class="s2">else</span><span class="s1">:</span>
+            <span class="s1">distribution.append(ins)</span>
+
+    <span class="s0"># 🔑 히트맵 id 기준 정렬</span>
+    <span class="s1">correlation.sort(key=</span><span class="s2">lambda </span><span class="s1">x: x.get(</span><span class="s3">&quot;id&quot;</span><span class="s2">, </span><span class="s4">0</span><span class="s1">))</span>
+
+    <span class="s2">return </span><span class="s1">correlation + distribution</span>
+
+<span class="s2">import </span><span class="s1">os</span>
+
+<span class="s2">def </span><span class="s1">generate_graphs(</span>
+    <span class="s1">df</span><span class="s2">,</span>
+    <span class="s1">analysis: AnalysisResult</span><span class="s2">,</span>
+    <span class="s1">file_name: str</span><span class="s2">,</span>
+    <span class="s1">out_dir: str</span><span class="s2">,</span>
+<span class="s1">) -&gt; dict:</span>
+    <span class="s1">os.makedirs(out_dir</span><span class="s2">, </span><span class="s1">exist_ok=</span><span class="s2">True</span><span class="s1">)</span>
+    <span class="s1">graph_files = []</span>
+
+    <span class="s1">numeric_cols = analysis.numeric_columns</span>
+
+    <span class="s0"># 1️⃣ 히스토그램</span>
+    <span class="s1">logger.info(</span><span class="s3">&quot;histogram START&quot;</span><span class="s1">)</span>
+    <span class="s2">for </span><span class="s1">col </span><span class="s2">in </span><span class="s1">numeric_cols:</span>
+        <span class="s1">dist = analysis.distributions.get(col)</span>
+        <span class="s1">count = dist.get(</span><span class="s3">&quot;count&quot;</span><span class="s1">) </span><span class="s2">if </span><span class="s1">isinstance(dist</span><span class="s2">, </span><span class="s1">dict) </span><span class="s2">else None</span>
+        <span class="s2">if not </span><span class="s1">count </span><span class="s2">or </span><span class="s1">count &lt; </span><span class="s4">2</span><span class="s1">:</span>
+            <span class="s2">continue</span>
+
+        <span class="s1">path = os.path.join(out_dir</span><span class="s2">, </span><span class="s3">f&quot;</span><span class="s2">{</span><span class="s1">file_name</span><span class="s2">}</span><span class="s3">_</span><span class="s2">{</span><span class="s1">col</span><span class="s2">}</span><span class="s3">_hist.png&quot;</span><span class="s1">)</span>
+        <span class="s1">plot_histogram(data=df</span><span class="s2">, </span><span class="s1">column=col</span><span class="s2">, </span><span class="s1">save_path=path)</span>
+        <span class="s1">graph_files.append(path)</span>
+
+    <span class="s0"># 2️⃣ 상관 히트맵</span>
+    <span class="s2">if </span><span class="s1">len(numeric_cols) &gt;= </span><span class="s4">2</span><span class="s1">:</span>
+        <span class="s1">corr = df[numeric_cols].corr()</span>
+        <span class="s1">analysis.correlations = corr</span>
+        <span class="s1">logger.info(</span><span class="s3">&quot;heatmap START&quot;</span><span class="s1">)</span>
+        <span class="s2">try</span><span class="s1">:</span>
+            <span class="s1">heatmap_path = os.path.join(</span>
+                <span class="s1">out_dir</span><span class="s2">, </span><span class="s3">f&quot;</span><span class="s2">{</span><span class="s1">file_name</span><span class="s2">}</span><span class="s3">_correlation_heatmap.png&quot;</span>
+            <span class="s1">)</span>
+            <span class="s1">success = build_correlation_heatmap(</span>
+                <span class="s1">corr=corr</span><span class="s2">,</span>
+                <span class="s1">out_path=heatmap_path</span><span class="s2">,</span>
+                <span class="s1">threshold=analysis.correlation_threshold</span><span class="s2">,</span>
+            <span class="s1">)</span>
+            <span class="s2">if </span><span class="s1">success:</span>
+                <span class="s1">graph_files.append(heatmap_path)</span>
+        <span class="s2">except </span><span class="s1">Exception </span><span class="s2">as </span><span class="s1">e:</span>
+            <span class="s1">logger.warning(</span><span class="s3">f&quot;correlation heatmap skipped: </span><span class="s2">{</span><span class="s1">e</span><span class="s2">}</span><span class="s3">&quot;</span><span class="s1">)</span>
+
+    <span class="s2">return </span><span class="s1">{</span>
+        <span class="s3">&quot;output_dir&quot;</span><span class="s1">: out_dir</span><span class="s2">,</span>
+        <span class="s3">&quot;files&quot;</span><span class="s1">: graph_files</span><span class="s2">,</span>
+        <span class="s3">&quot;success&quot;</span><span class="s1">: bool(graph_files)</span><span class="s2">,</span>
+    <span class="s1">}</span>
+
+
+</pre>
+</body>
+</html>

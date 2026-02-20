@@ -1,0 +1,35 @@
+# 개발 도구 의존성
+# pip install -r requirements-dev.txt
+
+# 기본 의존성 포함
+-r requirements.txt
+
+# 테스트
+pytest>=6.0
+pytest-cov>=2.0
+pytest-mock>=3.6
+pytest-xdist>=2.0  # 병렬 테스트
+
+# 코드 품질
+black>=21.0  # 코드 포맷터
+flake8>=3.9  # 린터
+mypy>=0.9    # 타입 체커
+isort>=5.0   # import 정렬
+pylint>=2.10 # 추가 린터
+
+# 문서화
+sphinx>=4.0
+sphinx-rtd-theme>=0.5
+myst-parser>=0.15
+
+# 디버깅
+ipython>=7.0
+ipdb>=0.13
+
+# 성능 프로파일링
+memory-profiler>=0.60
+line-profiler>=3.0
+
+# 빌드/배포
+build>=0.7
+twine>=3.4

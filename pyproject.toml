@@ -1,0 +1,170 @@
+# pyproject.toml - 현대적인 Python 패키지 설정 파일
+# setup.py 대신 이 파일만 사용해도 됩니다 (Python 3.7+)
+
+[build-system]
+requires = ["setuptools>=45", "wheel", "setuptools_scm>=6.2"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "excel-report-generator"
+version = "0.1.0"  # __version__.py에서 자동으로 가져오려면 dynamic = ["version"] 사용
+description = "자동 Excel 데이터 분석 및 리포트 생성 도구"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [
+    {name = "Your Name", email = "your.email@example.com"},
+]
+maintainers = [
+    {name = "Your Name", email = "your.email@example.com"},
+]
+requires-python = ">=3.7"
+keywords = ["excel", "data-analysis", "report", "visualization", "pandas"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: End Users/Desktop",
+    "Topic :: Office/Business",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.7",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Operating System :: OS Independent",
+    "Natural Language :: Korean",
+]
+
+# 필수 의존성
+dependencies = [
+    "pandas>=1.3.0",
+    "matplotlib>=3.4.0",
+    "openpyxl>=3.0.0",
+    "reportlab>=3.6.0",
+    "seaborn>=0.11.0",
+    "chardet>=4.0.0",
+]
+
+[project.optional-dependencies]
+# 개발 도구
+dev = [
+    "pytest>=6.0",
+    "pytest-cov>=2.0",
+    "black>=21.0",
+    "flake8>=3.9",
+    "mypy>=0.9",
+    "isort>=5.0",
+]
+# 문서화
+docs = [
+    "sphinx>=4.0",
+    "sphinx-rtd-theme>=0.5",
+    "myst-parser>=0.15",
+]
+# 전체 (dev + docs)
+all = [
+    "pytest>=6.0",
+    "pytest-cov>=2.0",
+    "black>=21.0",
+    "flake8>=3.9",
+    "mypy>=0.9",
+    "isort>=5.0",
+    "sphinx>=4.0",
+    "sphinx-rtd-theme>=0.5",
+    "myst-parser>=0.15",
+]
+
+# CLI 도구 설정
+[project.scripts]
+excel-report = "excel_report_generator.cli:main"
+
+[project.gui-scripts]
+excel-report-gui = "excel_report_generator.gui:main"
+
+# 프로젝트 URL
+[project.urls]
+Homepage = "https://github.com/yourusername/excel-report-generator"
+Documentation = "https://excel-report-generator.readthedocs.io"
+Repository = "https://github.com/yourusername/excel-report-generator"
+"Bug Tracker" = "https://github.com/yourusername/excel-report-generator/issues"
+Changelog = "https://github.com/yourusername/excel-report-generator/blob/main/CHANGELOG.md"
+
+# Setuptools 설정
+[tool.setuptools]
+package-dir = {"" = "."}
+packages = ["excel_report_generator"]
+
+[tool.setuptools.package-data]
+excel_report_generator = [
+    "assets/fonts/*.ttf",
+    "config/*.json",
+    "templates/*.xlsx",
+]
+
+# Black 코드 포맷터 설정
+[tool.black]
+line-length = 100
+target-version = ['py37', 'py38', 'py39', 'py310', 'py311']
+include = '\.pyi?$'
+extend-exclude = '''
+/(
+  # 기본 제외 패턴
+  \.eggs
+  | \.git
+  | \.hg
+  | \.mypy_cache
+  | \.tox
+  | \.venv
+  | _build
+  | buck-out
+  | build
+  | dist
+)/
+'''
+
+# isort import 정렬 설정
+[tool.isort]
+profile = "black"
+line_length = 100
+multi_line_output = 3
+include_trailing_comma = true
+force_grid_wrap = 0
+use_parentheses = true
+ensure_newline_before_comments = true
+
+# pytest 테스트 설정
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "-ra -q --strict-markers --cov=excel_report_generator --cov-report=term-missing"
+testpaths = [
+    "tests",
+]
+python_files = ["test_*.py", "*_test.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+
+# MyPy 타입 체크 설정
+[tool.mypy]
+python_version = "3.7"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false
+ignore_missing_imports = true
+
+# Coverage 설정
+[tool.coverage.run]
+source = ["excel_report_generator"]
+omit = [
+    "*/tests/*",
+    "*/test_*.py",
+    "*/__pycache__/*",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "if __name__ == .__main__.:",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+]
