@@ -67,39 +67,30 @@ class DeploymentChecker:
         """경고 출력"""
         print_warning(message)
         self.warnings += 1
-    
+
     def check_encoding(self):
         """인코딩 문제 확인"""
         print_header("1. 인코딩 검사")
-        
+
         broken_files = []
         py_files = list(Path('.').rglob('*.py'))
-        
-        # 깨진 한글 패턴
-        broken_patterns = ['ê°', 'ì¶', 'í•', 'ë¡', 'ì„', 'ì˜', 'ì¤']
-        
+
         for py_file in py_files:
             if '__pycache__' in str(py_file) or 'venv' in str(py_file):
                 continue
-            
+
             try:
                 with open(py_file, 'r', encoding='utf-8') as f:
-                    content = f.read()
-                    for pattern in broken_patterns:
-                        if pattern in content:
-                            broken_files.append(str(py_file))
-                            break
-            except Exception:
-                pass
-        
+                    f.read()
+            except UnicodeDecodeError:
+                broken_files.append(str(py_file))
+
         if broken_files:
-            self.check(False, f"한글 인코딩 문제 발견: {len(broken_files)}개 파일", critical=True)
-            for f in broken_files[:5]:  # 처음 5개만
+            self.check(False, f"UTF-8 인코딩 오류 발견: {len(broken_files)}개 파일", critical=True)
+            for f in broken_files:
                 print(f"   - {f}")
-            if len(broken_files) > 5:
-                print(f"   ... 외 {len(broken_files)-5}개")
         else:
-            self.check(True, "한글 인코딩 정상")
+            self.check(True, "UTF-8 인코딩 정상")
     
     def check_files(self):
         """필수 파일 확인"""
